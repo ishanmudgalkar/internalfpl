@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server';
 
 // ⚠️ REPLACE WITH YOUR REAL 3 PLAYERS' DATA ⚠️
 const PLAYERS = [
-  { id: 1234567, name: 'Ishan' },
-  { id: 2345678, name: 'Chinmay' },
-  { id: 3456789, name: 'Sahil' },
+  { id: 780699, name: 'Ishan' },
+  { id: 4333299, name: 'Chinmay' },
+  { id: 4300333, name: 'Sahil' },
 ];
 
 const START_GW = 1; // Change if your bet started on a later GW

@@ -18,7 +18,7 @@ export default function Home() {
     return (
       <div className="min-h-screen bg-slate-950 text-emerald-400 flex flex-col items-center justify-center font-sans space-y-4">
         <div className="w-12 h-12 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
-        <div className="animate-pulse text-lg font-bold tracking-wider">Syncing FPL Standings & Ranks...</div>
+        <div className="animate-pulse text-lg font-bold tracking-wider">Calculating Standings &amp; Settlements...</div>
       </div>
     );
   }
@@ -30,7 +30,7 @@ export default function Home() {
         {/* Header */}
         <header className="text-center space-y-3 border-b border-slate-800 pb-6">
           <div className="inline-block bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs px-3 py-1 rounded-full font-bold uppercase tracking-widest">
-            Gameweek {data?.currentGW} Live
+            {data?.isSeasonComplete ? '🎉 Season Complete' : `Gameweek ${data?.currentGW} Live`}
           </div>
           <h1 className="text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-200 to-cyan-400">
             FPL Trio Showdown
@@ -61,7 +61,6 @@ export default function Home() {
                   </span>
                 )}
 
-                {/* Manager & Team Badge Header */}
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center font-black text-xl text-emerald-400 shadow-inner">
                     {player.name.charAt(0)}
@@ -72,7 +71,6 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* Stats Grid */}
                 <div className="space-y-3 pt-2 border-t border-slate-800/80">
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-slate-400">Overall Points</span>
@@ -102,37 +100,45 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Visual Earnings Progress Bar */}
-        <section className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 shadow-xl backdrop-blur-sm space-y-4">
-          <h2 className="text-xl font-bold text-slate-200">
-            📈 Net Profit Breakdown
-          </h2>
-          <div className="space-y-4">
-            {data?.leaderboard?.map((player: any) => {
-              const maxVal = Math.max(...data.leaderboard.map((p: any) => Math.abs(p.totalEarnings)), 40);
-              const percentage = Math.min(100, (Math.abs(player.totalEarnings) / maxVal) * 100);
-              
-              return (
-                <div key={player.name} className="space-y-1.5">
-                  <div className="flex justify-between text-xs font-semibold">
-                    <span className="text-slate-300">{player.name}</span>
-                    <span className={player.totalEarnings >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                      {player.totalEarnings >= 0 ? `+₹${player.totalEarnings}` : `-₹${Math.abs(player.totalEarnings)}`}
-                    </span>
+        {/* Live End-of-Season Payment Settlement Box */}
+        <section className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 border border-teal-500/30 rounded-2xl p-6 shadow-xl space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold text-teal-300 flex items-center gap-2">
+              💸 Current Settlement Breakdown
+            </h2>
+            <span className="text-xs font-semibold text-slate-400 bg-slate-800 px-3 py-1 rounded-full border border-slate-700">
+              {data?.isSeasonComplete ? 'Final Season Payout' : 'Live Running Balance'}
+            </span>
+          </div>
+
+          <p className="text-xs text-slate-400">
+            {data?.isSeasonComplete 
+              ? 'Season complete! Here are the exact end-of-season payments to settle the wager:'
+              : 'If the season ended today, here is who pays whom to settle the net balances:'}
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+            {data?.settlements?.length > 0 ? (
+              data.settlements.map((s: any, idx: number) => (
+                <div
+                  key={idx}
+                  className="bg-slate-950/60 border border-slate-800 p-4 rounded-xl flex items-center justify-between shadow-inner"
+                >
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="font-bold text-rose-400">{s.from}</span>
+                    <span className="text-slate-500 text-xs">pays</span>
+                    <span className="font-bold text-emerald-400">{s.to}</span>
                   </div>
-                  <div className="w-full h-3 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-700/50">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        player.totalEarnings >= 0 
-                          ? 'bg-gradient-to-r from-teal-500 to-emerald-400' 
-                          : 'bg-gradient-to-r from-rose-500 to-red-400'
-                      }`}
-                      style={{ width: `${Math.max(percentage, 5)}%` }}
-                    />
+                  <div className="text-xl font-black text-teal-300 font-mono">
+                    ₹{s.amount}
                   </div>
                 </div>
-              );
-            })}
+              ))
+            ) : (
+              <div className="col-span-2 text-center text-slate-400 text-sm py-2">
+                All balances are completely even (₹0 owed).
+              </div>
+            )}
           </div>
         </section>
 

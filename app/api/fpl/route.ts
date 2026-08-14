@@ -18,7 +18,6 @@ export async function GET() {
     const currentEvent = staticData.events.find((e: any) => e.is_current) || staticData.events[0];
     const currentGW = currentEvent ? currentEvent.id : 1;
 
-    // Fetch history and profile for each player
     const playersData = await Promise.all(
       PLAYERS.map(async (player) => {
         const [historyRes, entryRes] = await Promise.all([
@@ -52,8 +51,6 @@ export async function GET() {
         totalPoints: 0 
       };
     });
-
-    const chartTimeline: { gw: string; [key: string]: string | number }[] = [];
 
     for (let gw = START_GW; gw <= currentGW; gw++) {
       const gwScores = playersData.map((p) => {
@@ -95,12 +92,9 @@ export async function GET() {
         });
       }
 
-      const timelinePoint: { gw: string; [key: string]: string | number } = { gw: `GW${gw}` };
       Object.keys(payouts).forEach((name) => {
         balances[name].totalEarnings += payouts[name];
-        timelinePoint[name] = balances[name].totalEarnings;
       });
-      chartTimeline.push(timelinePoint);
 
       gameweeks.push({
         event: gw,
@@ -110,10 +104,36 @@ export async function GET() {
       });
     }
 
+    // Calculate Final End-of-Season Payout Settlements (Who owes whom)
+    const settlements: { from: string; to: string; amount: number }[] = [];
+    const debtors = Object.values(balances)
+      .filter((b) => b.totalEarnings < 0)
+      .map((b) => ({ name: b.name, owes: Math.abs(b.totalEarnings) }));
+
+    const creditors = Object.values(balances)
+      .filter((b) => b.totalEarnings > 0)
+      .map((b) => ({ name: b.name, receives: b.totalEarnings }));
+
+    debtors.forEach((debtor) => {
+      creditors.forEach((creditor) => {
+        if (debtor.owes > 0 && creditor.receives > 0) {
+          const payment = Math.min(debtor.owes, creditor.receives);
+          settlements.push({
+            from: debtor.name,
+            to: creditor.name,
+            amount: payment,
+          });
+          debtor.owes -= payment;
+          creditor.receives -= payment;
+        }
+      });
+    });
+
     return NextResponse.json({
       currentGW,
+      isSeasonComplete: currentGW === 38,
       leaderboard: Object.values(balances).sort((a, b) => b.totalEarnings - a.totalEarnings),
-      chartTimeline,
+      settlements,
       gameweeks: gameweeks.reverse(),
     });
   } catch (error) {

@@ -7,7 +7,7 @@ const PLAYERS = [
   { id: 4300333, name: 'Sahil' },
 ];
 
-const START_GW = 1; // Change if your bet started on a later GW
+const START_GW = 1;
 
 export async function GET() {
   try {
@@ -18,32 +18,49 @@ export async function GET() {
     const currentEvent = staticData.events.find((e: any) => e.is_current) || staticData.events[0];
     const currentGW = currentEvent ? currentEvent.id : 1;
 
+    // Fetch history and profile for each player
     const playersData = await Promise.all(
       PLAYERS.map(async (player) => {
-        const res = await fetch(`https://fantasy.premierleague.com/api/entry/${player.id}/history/`, {
-          next: { revalidate: 300 }
-        });
-        const data = await res.json();
+        const [historyRes, entryRes] = await Promise.all([
+          fetch(`https://fantasy.premierleague.com/api/entry/${player.id}/history/`, { next: { revalidate: 300 } }),
+          fetch(`https://fantasy.premierleague.com/api/entry/${player.id}/`, { next: { revalidate: 300 } })
+        ]);
+        
+        const history = await historyRes.json();
+        const entry = await entryRes.json();
+
         return {
           id: player.id,
           name: player.name,
-          history: data.current || [],
+          teamName: entry.name || 'FPL Team',
+          overallRank: entry.summary_overall_rank || 0,
+          history: history.current || [],
         };
       })
     );
 
     const gameweeks = [];
-    const balances: Record<string, { name: string; totalEarnings: number; gwWins: number; totalPoints: number }> = {};
+    const balances: Record<string, { name: string; teamName: string; overallRank: number; totalEarnings: number; gwWins: number; totalPoints: number }> = {};
 
-    PLAYERS.forEach((p) => {
-      balances[p.name] = { name: p.name, totalEarnings: 0, gwWins: 0, totalPoints: 0 };
+    playersData.forEach((p) => {
+      balances[p.name] = { 
+        name: p.name, 
+        teamName: p.teamName, 
+        overallRank: p.overallRank, 
+        totalEarnings: 0, 
+        gwWins: 0, 
+        totalPoints: 0 
+      };
     });
+
+    const chartTimeline: { gw: string; [key: string]: string | number }[] = [];
 
     for (let gw = START_GW; gw <= currentGW; gw++) {
       const gwScores = playersData.map((p) => {
         const gwRecord = p.history.find((h: any) => h.event === gw);
         const points = gwRecord ? gwRecord.points - gwRecord.event_transfers_cost : 0;
-        return { name: p.name, points };
+        const rank = gwRecord ? gwRecord.overall_rank : 0;
+        return { name: p.name, points, rank };
       });
 
       gwScores.forEach((s) => {
@@ -78,9 +95,12 @@ export async function GET() {
         });
       }
 
+      const timelinePoint: { gw: string; [key: string]: string | number } = { gw: `GW${gw}` };
       Object.keys(payouts).forEach((name) => {
         balances[name].totalEarnings += payouts[name];
+        timelinePoint[name] = balances[name].totalEarnings;
       });
+      chartTimeline.push(timelinePoint);
 
       gameweeks.push({
         event: gw,
@@ -93,6 +113,7 @@ export async function GET() {
     return NextResponse.json({
       currentGW,
       leaderboard: Object.values(balances).sort((a, b) => b.totalEarnings - a.totalEarnings),
+      chartTimeline,
       gameweeks: gameweeks.reverse(),
     });
   } catch (error) {
